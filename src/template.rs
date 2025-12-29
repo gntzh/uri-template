@@ -23,7 +23,7 @@ impl UriTemplate {
                     // 避免二者相等的情况，即
                     // 1. `%7B{` 百分编码后接 `{`
                     // 2. `中文{` 需要编码字符后接 `{`
-                    // 这两种情况下，buf_start指向下一个字符，即 `{`
+                    // 这两种情况下，literal_start指向下一个字符，即 `{`
                     if literal_start < byte_idx {
                         pieces
                             .to_mut()
@@ -352,9 +352,18 @@ impl UriTemplate {
         let mut out = String::new();
         for piece in self.pieces.iter() {
             match piece {
-                Piece::Literal(literal) => {
-                    out.push_str(self.raw_slice(literal.range()));
-                }
+                Piece::Literal(literal) => match literal {
+                    Literal::Fine(range) | Literal::Encoded { range, .. } => {
+                        out.push_str(self.raw_slice(range));
+                    }
+                    Literal::NeedEncode { encoded, .. } => {
+                        // https://www.rfc-editor.org/rfc/rfc6570#section-2.1
+                        // ..., if not
+                        // allowed, copied to the URI reference as the sequence of pct-encoded
+                        // triplets corresponding to that character's encoding in UTF-8
+                        out.push_str(encoded);
+                    }
+                },
                 Piece::Expression {
                     operator,
                     variables,
@@ -565,7 +574,7 @@ pub(crate) struct Variable {
 }
 
 impl Variable {
-    fn range(&self) -> &Range<usize> {
+    const fn range(&self) -> &Range<usize> {
         &self.range
     }
 }

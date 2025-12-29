@@ -1,0 +1,17 @@
+{
+    "Junction between literal and expression": {
+        "variables": {
+            "hello": "world"
+        },
+        "testcases": [
+            [
+                "%20{hello}",
+                "%20world"
+            ],
+            [
+                "你好{hello}",
+                "%E4%BD%A0%E5%A5%BDworld"
+            ]
+        ]
+    }
+}

@@ -39,8 +39,13 @@ mod std_uritemplate_tests {
 mod additional_tests {
     use super::check_test_suite;
     #[test]
-    fn test_negative_tests() {
-        check_test_suite("additional/negative.json");
+    fn test_parse() {
+        check_test_suite("additional/parse.json");
+    }
+
+    #[test]
+    fn test_negative() {
+        check_test_suite("additional/unicode.json");
     }
 }
 
@@ -83,7 +88,7 @@ fn check_test_suite(file_name: &str) {
                         expanded.unwrap_err()
                     );
                     let expanded = expanded.unwrap();
-                    assert_eq!(expanded, expected);
+                    assert_eq!(expanded, expected, "{template:#?}");
                 }
                 Expected::List(expected) if !expected.is_empty() => {
                     assert!(template.is_ok());
