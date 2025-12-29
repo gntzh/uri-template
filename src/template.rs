@@ -359,7 +359,6 @@ impl UriTemplate {
                     operator,
                     variables,
                 } => {
-                    let separator = Operator::separator(operator);
                     let operator_mode = Operator::mode(operator);
                     let mut first_in_variables = true;
 
@@ -383,7 +382,7 @@ impl UriTemplate {
                                 }
                                 first_in_variables = false;
                             } else {
-                                out.push(separator);
+                                out.push(operator_mode.separator);
                             }
                             match value {
                                 crate::Value::Scalar(s) => {
@@ -435,7 +434,7 @@ impl UriTemplate {
                                             if first_in_list {
                                                 first_in_list = false;
                                             } else {
-                                                out.push(separator);
+                                                out.push(operator_mode.separator);
                                             }
                                             if operator_mode.should_named {
                                                 out.push_str(var_name);
@@ -495,7 +494,7 @@ impl UriTemplate {
                                             if first_in_keys {
                                                 first_in_keys = false;
                                             } else {
-                                                out.push(separator);
+                                                out.push(operator_mode.separator);
                                             }
                                             push_str(
                                                 &mut out,
@@ -600,22 +599,6 @@ impl Operator {
         }
     }
 
-    fn separator(this: &Option<Self>) -> char {
-        let Some(this) = this else {
-            return ',';
-        };
-        match this {
-            Self::Plus => ',',
-            Self::Hash => ',',
-            Self::Dot => '.',
-            Self::Slash => '/',
-            Self::Semi => ';',
-            Self::Question => '&',
-            Self::Ampersand => '&',
-            Self::Reserved(_) => ',',
-        }
-    }
-
     const fn mode(this: &Option<Self>) -> OperatorMode {
         const DEFAULT: OperatorMode = OperatorMode {
             leading: None,
@@ -714,13 +697,17 @@ enum ErrorKind {
 }
 
 impl Error {
-    const fn new_expand_error(msg: Cow<'static, str>) -> Self {
+    pub(crate) const fn new_expand_error(msg: Cow<'static, str>) -> Self {
         Self {
             kind: ErrorKind::Expand(msg),
         }
     }
 
-    const fn new_parse_error(kind: ParseError, raw: Cow<'static, str>, position: usize) -> Self {
+    pub(crate) const fn new_parse_error(
+        kind: ParseError,
+        raw: Cow<'static, str>,
+        position: usize,
+    ) -> Self {
         Self {
             kind: ErrorKind::Parse {
                 kind,

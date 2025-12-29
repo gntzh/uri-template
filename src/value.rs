@@ -1,8 +1,4 @@
-use std::{
-    borrow::{Borrow, Cow},
-    collections::{BTreeMap, HashMap},
-    hash::Hash,
-};
+use std::{borrow::Cow, collections::BTreeMap, hash::Hash};
 
 pub trait Values<'a> {
     fn get(&self, key: &str) -> Option<&Value<'a>>;
@@ -79,6 +75,13 @@ mod serde_impl {
             E: serde::de::Error,
         {
             Ok(ScalarValue(v.into()))
+        }
+
+        fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            Ok(ScalarValue(Cow::Owned(v.to_string())))
         }
 
         fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
@@ -291,30 +294,5 @@ impl Value<'_> {
             Self::List(s) => !s.is_empty(),
             Self::Keys(items) => !items.is_empty(),
         }
-    }
-}
-
-trait Map {
-    fn get(&self, key: &str) -> Option<Cow<'_, str>>;
-}
-
-impl<K, V> Map for BTreeMap<K, V>
-where
-    K: Borrow<str> + Ord,
-    V: AsRef<str>,
-{
-    fn get(&self, key: &str) -> Option<Cow<'_, str>> {
-        BTreeMap::get(self, key).map(AsRef::as_ref).map(Into::into)
-    }
-}
-
-impl<K, V> Map for HashMap<K, V>
-where
-    K: Borrow<str> + Hash + Eq,
-    V: AsRef<str>,
-{
-    fn get(&self, key: &str) -> Option<Cow<'_, str>> {
-        // [("a", "a")].into_iter().collect()
-        HashMap::get(self, key).map(AsRef::as_ref).map(Into::into)
     }
 }
