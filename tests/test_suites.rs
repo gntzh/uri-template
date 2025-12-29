@@ -36,6 +36,14 @@ mod std_uritemplate_tests {
     }
 }
 
+mod additional_tests {
+    use super::check_test_suite;
+    #[test]
+    fn test_negative_tests() {
+        check_test_suite("additional/negative.json");
+    }
+}
+
 fn check_test_suite(file_name: &str) {
     let test_groups = load_test_suite(file_name);
     println!("Testing {file_name}");

@@ -1,5 +1,8 @@
 {
     "rust-analyzer.cargo.features": [
         "serde"
+    ],
+    "cSpell.words": [
+        "uritemplate"
     ]
 }
