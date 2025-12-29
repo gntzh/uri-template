@@ -1,6 +1,6 @@
 #![cfg(feature = "serde")]
 
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, fmt::Debug, path::Path};
 
 use serde::Deserialize;
 use uri_template::{UriTemplate, Value};
@@ -42,23 +42,51 @@ fn check_test_suite(file_name: &str) {
     for (group_name, group) in test_groups {
         println!("Testing group: {group_name}");
         for (idx, (template, expected)) in group.testcases.into_iter().enumerate() {
-            println!("Testing group: {group_name}, case: {}", idx + 1);
+            println!(
+                "Testing group: {group_name}, case({}): template={template:?} expected={expected:#?}",
+                idx + 1,
+            );
             let template = UriTemplate::parse(template);
             match expected {
-                Expected::Bool(false) => {
-                    assert!(template.is_err());
-                    println!("{}", template.unwrap_err());
-                }
+                Expected::Bool(false) => match template {
+                    Err(e) => {
+                        println!("parse error: {}", e);
+                    }
+                    Ok(t) => {
+                        let expanded = t.expand(&group.variables);
+                        assert!(
+                            expanded.is_err(),
+                            "Expected error but got: {}",
+                            expanded.unwrap()
+                        );
+                    }
+                },
                 Expected::Str(expected) => {
-                    assert!(template.is_ok());
+                    assert!(
+                        template.is_ok(),
+                        "expected Ok but got error {}",
+                        template.unwrap_err()
+                    );
                     let template = template.unwrap();
-                    assert_eq!(template.expand(&group.variables), expected);
+                    let expanded = template.expand(&group.variables);
+                    assert!(
+                        expanded.is_ok(),
+                        "expected Ok but got error {}",
+                        expanded.unwrap_err()
+                    );
+                    let expanded = expanded.unwrap();
+                    assert_eq!(expanded, expected);
                 }
                 Expected::List(expected) if !expected.is_empty() => {
                     assert!(template.is_ok());
                     let template = template.unwrap();
                     let expanded = template.expand(&group.variables);
-                    println!("Expanded: {expanded}",);
+                    assert!(
+                        expanded.is_ok(),
+                        "expected Ok but got error {}",
+                        expanded.unwrap_err()
+                    );
+                    let expanded = expanded.unwrap();
                     assert!(expected.iter().any(|exp| &expanded == exp));
                 }
                 _ => panic!("invalid expected data"),
@@ -102,10 +130,20 @@ struct TestGroup<'a> {
     pub testcases: Vec<(String, Expected)>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(untagged)]
 enum Expected {
     Str(String),
     List(Vec<String>),
     Bool(bool),
+}
+
+impl Debug for Expected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Expected::Str(s) => Debug::fmt(s, f),
+            Expected::List(l) => Debug::fmt(l, f),
+            Expected::Bool(b) => Debug::fmt(b, f),
+        }
+    }
 }

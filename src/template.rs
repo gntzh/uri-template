@@ -348,7 +348,7 @@ impl UriTemplate {
         &self.raw[range.clone()]
     }
 
-    pub fn expand<'a>(&self, values: &impl Values<'a>) -> String {
+    pub fn expand<'a>(&self, values: &impl Values<'a>) -> Result<String, Error> {
         let mut out = String::new();
         for piece in self.pieces.iter() {
             match piece {
@@ -449,7 +449,13 @@ impl UriTemplate {
                                     }
                                 },
                                 crate::Value::Keys(keys) => match var.modifier {
-                                    None | Some(Modifier::Prefix(_)) => {
+                                    Some(Modifier::Prefix(_)) => {
+                                        return Err(Error::new_expand_error(
+                                            "cannot apply prefix modifier to key-value pairs"
+                                                .into(),
+                                        ));
+                                    }
+                                    None => {
                                         let mut first_in_keys = true;
                                         for (key, val) in keys.iter() {
                                             if first_in_keys {
@@ -516,7 +522,7 @@ impl UriTemplate {
                 }
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -684,6 +690,16 @@ pub(crate) enum Modifier {
 #[derive(Debug)]
 pub struct Error {
     kind: ErrorKind,
+}
+
+impl Error {
+    pub fn is_parse_error(&self) -> bool {
+        matches!(self.kind, ErrorKind::Parse { .. })
+    }
+
+    pub fn is_expand_error(&self) -> bool {
+        matches!(self.kind, ErrorKind::Expand(_))
+    }
 }
 
 #[derive(Debug)]
