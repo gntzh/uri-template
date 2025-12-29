@@ -10,7 +10,7 @@ pub struct UriTemplate {
 }
 
 impl UriTemplate {
-    pub fn parse(input: impl Into<Cow<'static, str>>) -> Result<Self, ParseError> {
+    pub fn parse(input: impl Into<Cow<'static, str>>) -> Result<Self, Error> {
         let raw = input.into();
         let mut pieces = Cow::<[Piece]>::Owned(Vec::new());
 
@@ -32,13 +32,18 @@ impl UriTemplate {
                     // parse expression
                     // parse operator
                     let Some((byte_idx, possible_operator)) = chars.peek() else {
-                        return Err(ParseError::UnmatchedBrace);
+                        return Err(Error::new_parse_error(
+                            ParseError::UnmatchedBrace,
+                            raw,
+                            byte_idx,
+                        ));
                     };
                     let mut out_byte_idx = *byte_idx;
                     let operator = match Operator::try_from_char(possible_operator) {
                         Some(Operator::Reserved(_)) => {
-                            return Err(ParseError::ReservedOperator(
-                                *possible_operator,
+                            return Err(Error::new_parse_error(
+                                ParseError::ReservedOperator,
+                                raw,
                                 out_byte_idx,
                             ));
                         }
@@ -65,7 +70,11 @@ impl UriTemplate {
                         out_byte_idx = byte_idx;
                         match ch {
                             '{' => {
-                                return Err(ParseError::NestedBrace);
+                                return Err(Error::new_parse_error(
+                                    ParseError::NestedBrace,
+                                    raw,
+                                    byte_idx,
+                                ));
                             }
                             '}' => {
                                 // Ending
@@ -74,15 +83,19 @@ impl UriTemplate {
                                 // 2. `{var*}` `{var:3}` modifier识别到的变量名结束
                                 // 都由变量列表是否为空去校验
                                 let var_name_end = var_name_end.unwrap_or(byte_idx);
-                                // example: {*}
+                                // example: `{*}`
                                 if var_name_start < var_name_end {
                                     variables.to_mut().push(Variable {
                                         range: var_name_start..(var_name_end),
                                         modifier: modifier.take(),
                                     });
                                 } else {
-                                    // {a,}
-                                    return Err(ParseError::EmptyVariableName);
+                                    // example: `{}`
+                                    return Err(Error::new_parse_error(
+                                        ParseError::EmptyVariableName,
+                                        raw,
+                                        byte_idx,
+                                    ));
                                 }
                                 break;
                             }
@@ -97,7 +110,12 @@ impl UriTemplate {
                                     var_name_end = None;
                                     modifier = None;
                                 } else {
-                                    return Err(ParseError::EmptyVariableName);
+                                    // example: `{a,}`
+                                    return Err(Error::new_parse_error(
+                                        ParseError::EmptyVariableName,
+                                        raw,
+                                        byte_idx,
+                                    ));
                                 }
                             }
                             '*' => {
@@ -106,7 +124,10 @@ impl UriTemplate {
                                 match modifier {
                                     None => modifier = Some(Modifier::Explode),
                                     _ => {
-                                        return Err(ParseError::MultipleModifierInVariable(
+                                        // example: `{var:3*}`
+                                        return Err(Error::new_parse_error(
+                                            ParseError::MultipleModifierInVariable,
+                                            raw,
                                             byte_idx,
                                         ));
                                     }
@@ -123,25 +144,41 @@ impl UriTemplate {
                                 {
                                     digits_num += 1;
                                     if digits_num == 0 && digit == 0 {
-                                        return Err(ParseError::PrefixLengthLeadingZero(*byte_idx));
+                                        let byte_idx = *byte_idx;
+                                        return Err(Error::new_parse_error(
+                                            ParseError::PrefixLengthLeadingZero,
+                                            raw,
+                                            byte_idx,
+                                        ));
                                     }
 
                                     // RFC 6570
                                     // max-length < 10000
                                     if digits_num > 4 {
-                                        return Err(ParseError::PrefixLengthOverflow(*byte_idx));
+                                        let byte_idx = *byte_idx;
+                                        return Err(Error::new_parse_error(
+                                            ParseError::PrefixLengthOverflow,
+                                            raw,
+                                            byte_idx,
+                                        ));
                                     }
                                     acc = acc * 10 + (digit as u16);
                                     chars.next();
                                 }
                                 if acc == 0 {
-                                    return Err(ParseError::PrefixLengthEmpty(byte_idx));
+                                    return Err(Error::new_parse_error(
+                                        ParseError::PrefixLengthEmpty,
+                                        raw,
+                                        byte_idx,
+                                    ));
                                 }
 
                                 match modifier {
                                     None => modifier = Some(Modifier::Prefix(acc)),
                                     _ => {
-                                        return Err(ParseError::MultipleModifierInVariable(
+                                        return Err(Error::new_parse_error(
+                                            ParseError::MultipleModifierInVariable,
+                                            raw,
                                             byte_idx,
                                         ));
                                     }
@@ -152,15 +189,21 @@ impl UriTemplate {
                                 if is_varchar(ch) || ch == &'.' {
                                     continue;
                                 } else {
-                                    return Err(ParseError::NotAllowedCharInExpression(
-                                        *ch, byte_idx,
+                                    return Err(Error::new_parse_error(
+                                        ParseError::NotAllowedCharInExpression,
+                                        raw,
+                                        byte_idx,
                                     ));
                                 }
                             }
                         }
                     }
                     if variables.is_empty() {
-                        return Err(ParseError::EmptyVariableName);
+                        return Err(Error::new_parse_error(
+                            ParseError::EmptyVariableName,
+                            raw,
+                            out_byte_idx,
+                        ));
                     }
                     pieces.to_mut().push(Piece::Expression {
                         operator,
@@ -169,7 +212,13 @@ impl UriTemplate {
                     // reset literal buffer start
                     literal_start = out_byte_idx + 1;
                 }
-                '}' => return Err(ParseError::UnmatchedBrace),
+                '}' => {
+                    return Err(Error::new_parse_error(
+                        ParseError::UnmatchedBrace,
+                        raw,
+                        byte_idx,
+                    ));
+                }
                 '%' => {
                     // avoid push redundant empty literals when using templates that start with '%'.
                     // for example: `%7Bvar%7D`
@@ -206,7 +255,11 @@ impl UriTemplate {
                                 }
                             }
                         } else {
-                            return Err(ParseError::NotAllowedSinglePercentInLiteral(byte_idx));
+                            return Err(Error::new_parse_error(
+                                ParseError::NotAllowedSinglePercentInLiteral,
+                                raw,
+                                byte_idx,
+                            ));
                         }
                     }
                 }
@@ -237,7 +290,11 @@ impl UriTemplate {
                         literal_start = literal_end;
                     }
                     LiteralCharKind::Invalid => {
-                        return Err(ParseError::NotAllowedCharInLiteral(*ch, byte_idx));
+                        return Err(Error::new_parse_error(
+                            ParseError::NotAllowedCharInLiteral,
+                            raw,
+                            byte_idx,
+                        ));
                     }
                 },
             }
@@ -642,6 +699,39 @@ pub(crate) enum Modifier {
 }
 
 #[derive(Debug)]
+pub struct Error {
+    kind: ErrorKind,
+}
+
+#[derive(Debug)]
+enum ErrorKind {
+    Expand(Cow<'static, str>),
+    Parse {
+        kind: ParseError,
+        raw: Cow<'static, str>,
+        position: usize,
+    },
+}
+
+impl Error {
+    const fn new_expand_error(msg: Cow<'static, str>) -> Self {
+        Self {
+            kind: ErrorKind::Expand(msg),
+        }
+    }
+
+    const fn new_parse_error(kind: ParseError, raw: Cow<'static, str>, position: usize) -> Self {
+        Self {
+            kind: ErrorKind::Parse {
+                kind,
+                raw,
+                position,
+            },
+        }
+    }
+}
+
+#[derive(Debug)]
 pub enum ParseError {
     /// `{var1{var2}}`
     NestedBrace,
@@ -649,54 +739,54 @@ pub enum ParseError {
     UnmatchedBrace,
     /// `{}`
     EmptyVariableName,
-    ReservedOperator(char, usize),
+    ReservedOperator,
     /// `{hello:2*}`
-    MultipleModifierInVariable(usize),
-    // InvalidPercentEncoded(usize),
+    MultipleModifierInVariable,
+    // InvalidPercentEncoded,
     // `%` only allowed in percent-encoding
-    NotAllowedSinglePercentInLiteral(usize),
-    NotAllowedCharInLiteral(char, usize),
-    NotAllowedCharInExpression(char, usize),
+    NotAllowedSinglePercentInLiteral,
+    NotAllowedCharInLiteral,
+    NotAllowedCharInExpression,
     /// `{var:}`
-    PrefixLengthEmpty(usize),
+    PrefixLengthEmpty,
     /// `{var:03}`
-    PrefixLengthLeadingZero(usize),
+    PrefixLengthLeadingZero,
     /// `{var:10000}`
-    PrefixLengthOverflow(usize),
+    PrefixLengthOverflow,
 }
-impl std::error::Error for ParseError {}
+impl std::error::Error for Error {}
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.kind {
+            ErrorKind::Expand(msg) => write!(f, "expansion error: {}.", msg),
+            ErrorKind::Parse {
+                kind,
+                raw,
+                position,
+            } => {
+                write!(
+                    f,
+                    "parse error: {} at byte positions {}.\nraw: {}",
+                    kind, position, raw
+                )
+            }
+        }
+    }
+}
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NestedBrace => write!(f, "nested brace '{{'"),
-            Self::UnmatchedBrace => write!(f, "unmatched '{{' or '}}'"),
+            Self::UnmatchedBrace => write!(f, "unmatched `{{...` or `...}}`'"),
             Self::EmptyVariableName => write!(f, "empty variable name `{{}}`"),
-            Self::ReservedOperator(ch, pos) => {
-                write!(
-                    f,
-                    "not allowed reserved operator(`{ch}`) in expression at {pos}",
-                )
-            }
-            // Self::InvalidPercentEncoded(pos) => write!(f, "invalid percent-encoded at {pos}"),
-            Self::NotAllowedSinglePercentInLiteral(pos) => {
-                write!(f, "not allowed `%` in literal at {pos}",)
-            }
-            Self::NotAllowedCharInLiteral(ch, pos) => {
-                write!(f, "not allowed char(`{ch}`) in literal at {pos}",)
-            }
-            Self::NotAllowedCharInExpression(ch, pos) => {
-                write!(f, "not allowed char(`{ch}`) in expression at {pos}",)
-            }
-            Self::MultipleModifierInVariable(pos) => {
-                write!(f, "multiple modifier in variable at {pos}")
-            }
-            Self::PrefixLengthEmpty(pos) => write!(f, "empty prefix length at `{pos}`"),
-            Self::PrefixLengthLeadingZero(pos) => {
-                write!(f, "leading zero prefix length at `{pos}`")
-            }
-            Self::PrefixLengthOverflow(pos) => {
-                write!(f, "prefix length overflows at `{pos}`")
-            }
+            Self::ReservedOperator => write!(f, "not allowed reserved operator in expression",),
+            Self::NotAllowedSinglePercentInLiteral => write!(f, "not allowed `%` in literal",),
+            Self::NotAllowedCharInLiteral => write!(f, "not allowed char in literal"),
+            Self::NotAllowedCharInExpression => write!(f, "not allowed char in expression"),
+            Self::MultipleModifierInVariable => write!(f, "multiple modifier in variable"),
+            Self::PrefixLengthEmpty => write!(f, "empty prefix length"),
+            Self::PrefixLengthLeadingZero => write!(f, "leading zero prefix length"),
+            Self::PrefixLengthOverflow => write!(f, "prefix length overflows"),
         }
     }
 }

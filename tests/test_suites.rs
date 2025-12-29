@@ -35,8 +35,8 @@ fn check_test_suite(file_name: &str) {
             let template = UriTemplate::parse(template);
             match expected {
                 Expected::Bool(false) => {
-                    println!("{template:?}");
-                    assert!(template.is_err())
+                    assert!(template.is_err());
+                    println!("{}", template.unwrap_err());
                 }
                 Expected::Str(expected) => {
                     assert!(template.is_ok());
