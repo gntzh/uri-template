@@ -5,24 +5,35 @@ use std::{collections::BTreeMap, path::Path};
 use serde::Deserialize;
 use uri_template::{UriTemplate, Value};
 
-#[test]
-fn test_spec_examples() {
-    check_test_suite("spec-examples.json");
+mod uritemplate_test {
+    use super::check_test_suite;
+    #[test]
+    fn test_spec_examples() {
+        check_test_suite("uritemplate-test/spec-examples.json");
+    }
+
+    #[test]
+    fn test_spec_examples_by_section() {
+        check_test_suite("uritemplate-test/spec-examples-by-section.json");
+    }
+
+    #[test]
+    fn test_negative_tests() {
+        check_test_suite("uritemplate-test/negative-tests.json");
+    }
+
+    #[test]
+    fn test_extended_tests() {
+        check_test_suite("uritemplate-test/extended-tests.json");
+    }
 }
 
-#[test]
-fn test_spec_examples_by_section() {
-    check_test_suite("spec-examples-by-section.json");
-}
-
-#[test]
-fn test_negative_tests() {
-    check_test_suite("negative-tests.json");
-}
-
-#[test]
-fn test_extended_tests() {
-    check_test_suite("extended-tests.json");
+mod std_uritemplate_tests {
+    use super::check_test_suite;
+    #[test]
+    fn test_std_uritemplate_tests() {
+        check_test_suite("std-uritemplate/edge-cases.json");
+    }
 }
 
 fn check_test_suite(file_name: &str) {
@@ -58,7 +69,7 @@ fn check_test_suite(file_name: &str) {
 
 fn load_test_suite(file_name: &str) -> BTreeMap<String, TestGroup<'static>> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/uritemplate-test")
+        .join("tests")
         .join(file_name);
     println!("{path:?}");
     let s = std::fs::read_to_string(&path).expect("Unable to read json file");
