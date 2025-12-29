@@ -1,0 +1,100 @@
+#![cfg(feature = "serde")]
+
+use std::{collections::BTreeMap, path::Path};
+
+use serde::Deserialize;
+use uri_template::{UriTemplate, Value};
+
+#[test]
+fn test_spec_examples() {
+    check_test_suite("spec-examples.json");
+}
+
+#[test]
+fn test_spec_examples_by_section() {
+    check_test_suite("spec-examples-by-section.json");
+}
+
+#[test]
+fn test_negative_tests() {
+    check_test_suite("negative-tests.json");
+}
+
+#[test]
+fn test_extended_tests() {
+    check_test_suite("extended-tests.json");
+}
+
+fn check_test_suite(file_name: &str) {
+    let test_groups = load_test_suite(file_name);
+    println!("Testing {file_name}");
+    for (group_name, group) in test_groups {
+        println!("Testing group: {group_name}");
+        for (idx, (template, expected)) in group.testcases.into_iter().enumerate() {
+            println!("Testing group: {group_name}, case: {}", idx + 1);
+            let template = UriTemplate::parse(template);
+            match expected {
+                Expected::Bool(false) => {
+                    println!("{template:?}");
+                    assert!(template.is_err())
+                }
+                Expected::Str(expected) => {
+                    assert!(template.is_ok());
+                    let template = template.unwrap();
+                    assert_eq!(template.expand(&group.variables), expected);
+                }
+                Expected::List(expected) if !expected.is_empty() => {
+                    assert!(template.is_ok());
+                    let template = template.unwrap();
+                    let expanded = template.expand(&group.variables);
+                    println!("Expanded: {expanded}",);
+                    assert!(expected.iter().any(|exp| &expanded == exp));
+                }
+                _ => panic!("invalid expected data"),
+            }
+        }
+    }
+}
+
+fn load_test_suite(file_name: &str) -> BTreeMap<String, TestGroup<'static>> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/uritemplate-test")
+        .join(file_name);
+    println!("{path:?}");
+    let s = std::fs::read_to_string(&path).expect("Unable to read json file");
+    serde_json::from_str::<BTreeMap<String, TestGroup<'_>>>(&s)
+        .expect("Unable to parse json")
+        .into_iter()
+        .map(|(k, tg)| {
+            (
+                k,
+                TestGroup {
+                    variables: tg
+                        .variables
+                        .into_iter()
+                        .map(|(k, v)| {
+                            let v_owned = v.map(|val| val.into_owned());
+                            (k, v_owned)
+                        })
+                        .collect(),
+                    ..tg
+                },
+            )
+        })
+        .collect()
+}
+
+#[derive(Debug, Deserialize)]
+struct TestGroup<'a> {
+    #[serde(borrow)]
+    pub variables: BTreeMap<String, Option<Value<'a>>>,
+    pub testcases: Vec<(String, Expected)>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Expected {
+    Str(String),
+    List(Vec<String>),
+    Bool(bool),
+}

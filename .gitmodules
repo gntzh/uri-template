@@ -1,0 +1,3 @@
+[submodule "tests/uritemplate-test"]
+	path = tests/uritemplate-test
+	url = https://github.com/uri-templates/uritemplate-test.git
