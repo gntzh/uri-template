@@ -10,6 +10,38 @@ pub struct UriTemplate {
 }
 
 impl UriTemplate {
+    #[inline]
+    pub fn raw(&self) -> &str {
+        &self.raw
+    }
+}
+
+#[cfg(test)]
+impl UriTemplate {
+    pub fn variables(&self) -> Vec<&str> {
+        let mut names = Vec::new();
+        for piece in self.pieces.iter() {
+            if let Piece::Expression { variables, .. } = piece {
+                for var in variables.iter() {
+                    names.push(&self.raw[var.range.clone()]);
+                }
+            }
+        }
+        names
+    }
+
+    pub fn literals(&self) -> Vec<&str> {
+        let mut literals = Vec::new();
+        for piece in self.pieces.iter() {
+            if let Piece::Literal(literal) = piece {
+                literals.push(self.raw_slice(literal.range()));
+            }
+        }
+        literals
+    }
+}
+
+impl UriTemplate {
     pub fn parse(input: impl Into<Cow<'static, str>>) -> Result<Self, Error> {
         let raw = input.into();
         let mut pieces = Cow::<[Piece]>::Owned(Vec::new());
@@ -311,39 +343,6 @@ impl UriTemplate {
 
 impl UriTemplate {
     #[inline]
-    pub fn raw(&self) -> &str {
-        &self.raw
-    }
-
-    pub fn variables(&self) -> Vec<&str> {
-        let mut names = Vec::new();
-        for piece in self.pieces.iter() {
-            if let Piece::Expression { variables, .. } = piece {
-                for var in variables.iter() {
-                    names.push(&self.raw[var.range.clone()]);
-                }
-            }
-        }
-        names
-    }
-
-    pub fn literals(&self) -> Vec<&str> {
-        let mut literals = Vec::new();
-        for piece in self.pieces.iter() {
-            if let Piece::Literal(literal) = piece {
-                match literal {
-                    Literal::Encoded { range, .. }
-                    | Literal::Fine(range)
-                    | Literal::NeedEncode { range, .. } => literals.push(&self.raw[range.clone()]),
-                }
-            }
-        }
-        literals
-    }
-}
-
-impl UriTemplate {
-    #[inline]
     fn raw_slice(&self, range: &Range<usize>) -> &str {
         &self.raw[range.clone()]
     }
@@ -558,7 +557,8 @@ pub(crate) enum Literal {
 }
 
 impl Literal {
-    pub fn range(&self) -> &Range<usize> {
+    #[allow(dead_code)]
+    pub(crate) const fn range(&self) -> &Range<usize> {
         match self {
             Literal::Fine(range)
             | Literal::Encoded { range, .. }

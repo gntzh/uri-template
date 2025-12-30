@@ -1,15 +1,9 @@
-[package]
-name = "uri-template"
+[workspace]
+members = ["uri-template-core", "uri-template", "uri-template-macros", "tests"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-
-[features]
-serde = ["dep:serde", "dep:indexmap"]
-
-[dependencies]
-serde = { version = "1.0", optional = true, features = ["derive"] }
-indexmap = { version = "2.12.1", features = ["serde"], optional = true }
-
-[dev-dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+authors = ["Grant Zhang"]
+license = "MIT"

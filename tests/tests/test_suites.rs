@@ -1,5 +1,3 @@
-#![cfg(feature = "serde")]
-
 use std::{collections::BTreeMap, fmt::Debug, path::Path};
 
 use serde::Deserialize;
@@ -109,9 +107,7 @@ fn check_test_suite(file_name: &str) {
 }
 
 fn load_test_suite(file_name: &str) -> BTreeMap<String, TestGroup<'static>> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join(file_name);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file_name);
     println!("{path:?}");
     let s = std::fs::read_to_string(&path).expect("Unable to read json file");
     serde_json::from_str::<BTreeMap<String, TestGroup<'_>>>(&s)
