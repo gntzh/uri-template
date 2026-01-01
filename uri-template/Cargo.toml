@@ -8,6 +8,8 @@ license.workspace = true
 
 [features]
 serde = ["uri-template-core/serde"]
+macros = ["dep:uri-template-macros"]
 
 [dependencies]
 uri-template-core = { path = "../uri-template-core" }
+uri-template-macros = { path = "../uri-template-macros", optional = true }

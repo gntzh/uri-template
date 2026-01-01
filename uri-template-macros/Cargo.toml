@@ -6,4 +6,12 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 
+[lib]
+proc-macro = true
+
 [dependencies]
+uri-template-core = { path = "../uri-template-core" }
+syn = "2.0"
+quote = "1.0"
+proc-macro2 = "1.0"
+proc-macro-crate = "3.4.0"

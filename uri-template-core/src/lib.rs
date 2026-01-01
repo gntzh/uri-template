@@ -1,13 +1,13 @@
 pub use template::{ParseError, UriTemplate};
 pub use value::{Value, Values};
+pub mod __private;
+
+mod template;
+pub(crate) mod utils;
+mod value;
 
 #[cfg(feature = "serde")]
 pub use value::deserialize_owned_value;
-
-mod template;
-mod value;
-
-pub(crate) mod utils;
 
 #[cfg(test)]
 mod tests;

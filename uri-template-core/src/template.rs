@@ -1,19 +1,15 @@
-use std::{borrow::Cow, ops::Range};
+extern crate alloc;
+use alloc::borrow::Cow;
+use core::ops::Range;
 
+use crate::__private::{Literal, Modifier, Operator, Piece, Variable};
 use crate::Values;
 use crate::utils::{decode_digit, decode_pct_hex, pct_encode_byte, truncate_str};
 
 #[derive(Debug)]
 pub struct UriTemplate {
-    raw: Cow<'static, str>,
-    pieces: Cow<'static, [Piece]>,
-}
-
-impl UriTemplate {
-    #[inline]
-    pub fn raw(&self) -> &str {
-        &self.raw
-    }
+    pub(crate) raw: Cow<'static, str>,
+    pub(crate) pieces: Cow<'static, [Piece]>,
 }
 
 #[cfg(test)]
@@ -298,6 +294,11 @@ impl UriTemplate {
                 ch => match LiteralCharKind::from(ch) {
                     LiteralCharKind::Unreserved | LiteralCharKind::Reserved => {}
                     LiteralCharKind::NeedEncode => {
+                        if literal_start < byte_idx {
+                            pieces
+                                .to_mut()
+                                .push(Piece::Literal(Literal::Fine(literal_start..byte_idx)));
+                        }
                         let mut literal_end = byte_idx + ch.len_utf8();
                         while let Some((byte_idx, ch)) = chars.peek()
                             && LiteralCharKind::from(ch) == LiteralCharKind::NeedEncode
@@ -534,73 +535,8 @@ impl UriTemplate {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Piece {
-    Literal(Literal),
-    Expression {
-        operator: Option<Operator>,
-        variables: Cow<'static, [Variable]>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Literal {
-    Fine(Range<usize>),
-    Encoded {
-        range: Range<usize>,
-        decoded: Result<Cow<'static, str>, Cow<'static, [u8]>>,
-    },
-    NeedEncode {
-        range: Range<usize>,
-        encoded: Cow<'static, str>,
-    },
-}
-
-impl Literal {
-    #[allow(dead_code)]
-    pub(crate) const fn range(&self) -> &Range<usize> {
-        match self {
-            Literal::Fine(range)
-            | Literal::Encoded { range, .. }
-            | Literal::NeedEncode { range, .. } => range,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Variable {
-    range: Range<usize>,
-    modifier: Option<Modifier>,
-}
-
-impl Variable {
-    const fn range(&self) -> &Range<usize> {
-        &self.range
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Operator {
-    /// `{+var}`
-    Plus,
-    /// `{/var}`
-    Slash,
-    /// `{.var}`
-    Dot,
-    /// `{;var}`
-    Semi,
-    /// `{?var}`
-    Question,
-    /// `{&var}`
-    Ampersand,
-    /// `{#var}`
-    Hash,
-    /// "=" / "," / "!" / "@" / "|"
-    Reserved(u8),
-}
-
 impl Operator {
-    fn try_from_char(ch: &char) -> Option<Self> {
+    const fn try_from_char(ch: &char) -> Option<Self> {
         match ch {
             '+' => Some(Self::Plus),
             '/' => Some(Self::Slash),
@@ -686,14 +622,6 @@ pub(crate) struct OperatorMode {
     pub should_encode_reserved: bool,
     pub should_named: bool,
     pub should_append_equal_when_empty_string: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Modifier {
-    /// {var:3}
-    Prefix(u16),
-    /// {var*}
-    Explode,
 }
 
 #[derive(Debug)]
