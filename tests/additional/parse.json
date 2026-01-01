@@ -1,16 +1,41 @@
 {
     "Junction between literal and expression": {
         "variables": {
-            "hello": "world"
+            "world": "world"
         },
         "testcases": [
             [
-                "%20{hello}",
+                "%20{world}",
                 "%20world"
             ],
             [
-                "你好{hello}",
-                "%E4%BD%A0%E5%A5%BDworld"
+                "你好，{world}!",
+                "%E4%BD%A0%E5%A5%BD%EF%BC%8Cworld!"
+            ],
+            [
+                "%AA%AB{world}",
+                "%AA%ABworld"
+            ]
+        ]
+    },
+    "Junction between literals": {
+        "variables": {},
+        "testcases": [
+            [
+                "！!",
+                "%EF%BC%81!"
+            ],
+            [
+                "hello，世界!",
+                "hello%EF%BC%8C%E4%B8%96%E7%95%8C!"
+            ],
+            [
+                "你好，world！",
+                "%E4%BD%A0%E5%A5%BD%EF%BC%8Cworld%EF%BC%81"
+            ],
+            [
+                "你好,%20世界!",
+                "%E4%BD%A0%E5%A5%BD,%20%E4%B8%96%E7%95%8C!"
             ]
         ]
     }

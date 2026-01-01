@@ -42,7 +42,7 @@ mod additional_tests {
     }
 
     #[test]
-    fn test_negative() {
+    fn test_unicode() {
         check_test_suite("additional/unicode.json");
     }
 }
