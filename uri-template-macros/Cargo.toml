@@ -2,8 +2,9 @@
 name = "uri-template-macros"
 publish = true
 authors.workspace = true
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description.workspace = true
 readme.workspace = true

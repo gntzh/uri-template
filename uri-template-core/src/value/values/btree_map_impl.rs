@@ -1,9 +1,15 @@
 use crate::value::{ToValue, Value, Values};
-use alloc::{borrow::Cow, collections::BTreeMap};
-use core::borrow::Borrow;
+use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
+use core::{borrow::Borrow, cmp::Eq};
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BTreeValues<'v, 's: 'v, K: Borrow<str> + Ord>(BTreeMap<K, Value<'v, 's>>);
 impl<'v, 's, K: Borrow<str> + Ord> BTreeValues<'v, 's, K> {
+    #[inline]
+    pub fn new() -> Self {
+        Self(BTreeMap::new())
+    }
     #[inline]
     pub fn insert(&mut self, key: K, val: impl Into<Value<'v, 's>>) -> Option<Value<'v, 's>> {
         self.0.insert(key, val.into())

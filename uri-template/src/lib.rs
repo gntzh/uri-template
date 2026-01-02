@@ -11,7 +11,7 @@ pub use uri_template_core::HashValues;
 pub use uri_template_core::__private;
 /// ```rust
 /// use uri_template::uri_template;
-/// 
+///
 /// let template = uri_template!("/hello/{name}");
 /// ```
 #[cfg(feature = "macros")]

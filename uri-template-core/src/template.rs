@@ -47,10 +47,11 @@ impl UriTemplate {
         while let Some((byte_idx, ref ch)) = chars.next() {
             match ch {
                 '{' => {
-                    // 避免二者相等的情况，即
-                    // 1. `%7B{` 百分编码后接 `{`
-                    // 2. `中文{` 需要编码字符后接 `{`
-                    // 这两种情况下，literal_start指向下一个字符，即 `{`
+                    // avoid empty strings at the junction of two non-`Literal::Fine` pieces.
+                    // such as:
+                    // `%7B{var}`
+                    // `你好{var}`
+                    // `{var1}{var2}`
                     if literal_start < byte_idx {
                         pieces
                             .to_mut()
@@ -78,40 +79,31 @@ impl UriTemplate {
                     };
 
                     let mut var_name_start: usize = if operator.is_some() {
-                        // 有操作符，变量名从下一个字符开始
+                        // has the operator, skip to next char
                         chars.next();
                         out_byte_idx + 1
                     } else {
-                        // 无操作符，变量名从当前字符开始
+                        // without the operator, continue with the current index
                         out_byte_idx
                     };
                     // parse variables
                     let mut variables = Cow::<[Variable]>::Owned(Vec::new());
                     let mut var_name_end = None;
                     let mut modifier: Option<Modifier> = None;
-                    // let mut is_dotted = false;
-                    // todo!('处理前导dot和连续dot的问题')
-                    // todo!('校验变量名中的百分编码')
-                    // 可以直接next，在`}`时break
-                    while let Some((byte_idx, ref ch)) = chars.next() {
-                        out_byte_idx = byte_idx;
+                    while let Some((inner_byte_idx, ref ch)) = chars.next() {
+                        out_byte_idx = inner_byte_idx;
                         match ch {
                             '{' => {
                                 return Err(Error::new_parse_error(
                                     ParseError::NestedBrace,
                                     raw,
-                                    byte_idx,
+                                    inner_byte_idx,
                                 ));
                             }
                             '}' => {
-                                // Ending
-                                // 不在这里处理 var_name_start == byte_idx，有两种可能
-                                // 1. `{}` 空变量名
-                                // 2. `{var*}` `{var:3}` modifier识别到的变量名结束
-                                // 都由变量列表是否为空去校验
-                                let var_name_end = var_name_end.unwrap_or(byte_idx);
-                                // example: `{*}`
+                                let var_name_end = var_name_end.unwrap_or(inner_byte_idx);
                                 if var_name_start < var_name_end {
+                                    // example: `{*}`
                                     variables.to_mut().push(Variable {
                                         range: var_name_start..(var_name_end),
                                         modifier: modifier.take(),
@@ -121,19 +113,20 @@ impl UriTemplate {
                                     return Err(Error::new_parse_error(
                                         ParseError::EmptyVariableName,
                                         raw,
-                                        byte_idx,
+                                        inner_byte_idx,
                                     ));
                                 }
                                 break;
                             }
                             ',' => {
-                                if var_name_start < byte_idx {
+                                if var_name_start < inner_byte_idx {
                                     variables.to_mut().push(Variable {
-                                        range: var_name_start..(var_name_end.unwrap_or(byte_idx)),
+                                        range: var_name_start
+                                            ..(var_name_end.unwrap_or(inner_byte_idx)),
                                         modifier: modifier.take(),
                                     });
                                     // reset for next variable
-                                    var_name_start = byte_idx + 1;
+                                    var_name_start = inner_byte_idx + 1;
                                     var_name_end = None;
                                     modifier = None;
                                 } else {
@@ -141,13 +134,13 @@ impl UriTemplate {
                                     return Err(Error::new_parse_error(
                                         ParseError::EmptyVariableName,
                                         raw,
-                                        byte_idx,
+                                        inner_byte_idx,
                                     ));
                                 }
                             }
                             '*' => {
                                 // modifier: explode
-                                var_name_end = Some(byte_idx);
+                                var_name_end = Some(inner_byte_idx);
                                 match modifier {
                                     None => modifier = Some(Modifier::Explode),
                                     _ => {
@@ -155,14 +148,14 @@ impl UriTemplate {
                                         return Err(Error::new_parse_error(
                                             ParseError::MultipleModifierInVariable,
                                             raw,
-                                            byte_idx,
+                                            inner_byte_idx,
                                         ));
                                     }
                                 }
                             }
                             ':' => {
                                 // modifier: prefix
-                                var_name_end = Some(byte_idx);
+                                var_name_end = Some(inner_byte_idx);
                                 let mut acc = 0u16;
 
                                 let mut digits_num = 0;
@@ -196,7 +189,7 @@ impl UriTemplate {
                                     return Err(Error::new_parse_error(
                                         ParseError::PrefixLengthEmpty,
                                         raw,
-                                        byte_idx,
+                                        inner_byte_idx,
                                     ));
                                 }
 
@@ -206,20 +199,21 @@ impl UriTemplate {
                                         return Err(Error::new_parse_error(
                                             ParseError::MultipleModifierInVariable,
                                             raw,
-                                            byte_idx,
+                                            inner_byte_idx,
                                         ));
                                     }
                                 }
                             }
                             ch => {
                                 // rfc: varname = varchar *( ["."] varchar )
+                                // TODO: prohibit leading dots and consecutive dots in variable names
                                 if is_varchar(ch) || ch == &'.' {
                                     continue;
                                 } else {
                                     return Err(Error::new_parse_error(
                                         ParseError::NotAllowedCharInExpression,
                                         raw,
-                                        byte_idx,
+                                        inner_byte_idx,
                                     ));
                                 }
                             }
