@@ -1,5 +1,4 @@
-extern crate alloc;
-use alloc::borrow::Cow;
+use alloc::{borrow::Cow, string::String, vec::Vec};
 use core::ops::Range;
 
 use crate::__private::{Literal, Modifier, Operator, Piece, Variable};
@@ -694,9 +693,10 @@ pub enum ParseError {
     /// `{var:10000}`
     PrefixLengthOverflow,
 }
-impl std::error::Error for Error {}
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+
+impl core::error::Error for Error {}
+impl core::fmt::Display for Error {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match &self.kind {
             ErrorKind::Expand(msg) => write!(f, "expansion error: {}.", msg),
             ErrorKind::Parse {
@@ -713,8 +713,9 @@ impl std::fmt::Display for Error {
         }
     }
 }
-impl std::fmt::Display for ParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+
+impl core::fmt::Display for ParseError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NestedBrace => write!(f, "nested brace '{{'"),
             Self::UnmatchedBrace => write!(f, "unmatched `{{...` or `...}}`'"),

@@ -1,3 +1,6 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+extern crate alloc;
+
 pub use template::{ParseError, UriTemplate};
 pub use value::{Value, Values};
 pub mod __private;

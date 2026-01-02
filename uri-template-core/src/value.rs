@@ -1,4 +1,5 @@
-use std::{borrow::Cow, collections::BTreeMap, hash::Hash};
+use alloc::{borrow::Cow, collections::BTreeMap, string::String};
+use core::hash::Hash;
 
 pub trait Values<'a> {
     fn get(&self, key: &str) -> Option<&Value<'a>>;
@@ -18,7 +19,8 @@ pub use serde_impl::deserialize_owned_value;
 
 #[cfg(feature = "serde")]
 mod serde_impl {
-    use std::{borrow::Cow, marker::PhantomData};
+    use alloc::borrow::Cow;
+    use core::marker::PhantomData;
 
     use super::Value;
     use serde::{Deserialize, de::Visitor};
@@ -51,7 +53,7 @@ mod serde_impl {
     impl<'de: 'a, 'a> Visitor<'de> for ScalarValueVisitor<'a> {
         type Value = ScalarValue<'a>;
 
-        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
             formatter
                 .write_str("a string/number/boolean, list of value, or list of key-value pairs")
         }
@@ -132,7 +134,7 @@ mod serde_impl {
 
     impl<'de: 'a, 'a> Visitor<'de> for ValueVisitor<'a> {
         type Value = Value<'a>;
-        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
             formatter
                 .write_str("a string/number/boolean, list of value, or list of key-value pairs")
         }

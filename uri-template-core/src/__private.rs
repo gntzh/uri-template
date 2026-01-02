@@ -1,4 +1,3 @@
-extern crate alloc;
 pub use alloc::borrow::Cow;
 
 use crate::UriTemplate;
