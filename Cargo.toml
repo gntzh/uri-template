@@ -19,3 +19,7 @@ categories = [
     "network-programming",
     "no-std",
 ]
+
+[workspace.dependencies]
+uri-template-core = { path = "uri-template-core", version = "0.1.0" }
+uri-template-macros = { path = "uri-template-macros", version = "0.1.0" }

@@ -19,8 +19,8 @@ serde = ["uri-template-core/serde"]
 macros = ["dep:uri-template-macros"]
 
 [dependencies]
-uri-template-core = { path = "../uri-template-core", version = "0.1.0" }
-uri-template-macros = { path = "../uri-template-macros", version = "0.1.0", optional = true }
+uri-template-core.workspace = true
+uri-template-macros = { "workspace" = true, optional = true }
 
 [dev-dependencies]
-uri-template-macros = { path = "../uri-template-macros" }
+uri-template-macros.workspace = true

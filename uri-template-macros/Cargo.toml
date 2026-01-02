@@ -16,7 +16,8 @@ categories.workspace = true
 proc-macro = true
 
 [dependencies]
-uri-template-core = { path = "../uri-template-core", version = "0.1.0" }
+uri-template-core.workspace = true
+
 syn = "2.0"
 quote = "1.0"
 proc-macro2 = "1.0"
