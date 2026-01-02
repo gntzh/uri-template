@@ -5,11 +5,22 @@ authors.workspace = true
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+description.workspace = true
+readme.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [features]
+default = ["std"]
+std = ["uri-template-core/std"]
 serde = ["uri-template-core/serde"]
 macros = ["dep:uri-template-macros"]
 
 [dependencies]
-uri-template-core = { path = "../uri-template-core" }
-uri-template-macros = { path = "../uri-template-macros", optional = true }
+uri-template-core = { path = "../uri-template-core", version = "0.1.0" }
+uri-template-macros = { path = "../uri-template-macros", version = "0.1.0", optional = true }
+
+[dev-dependencies]
+uri-template-macros = { path = "../uri-template-macros" }

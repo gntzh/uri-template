@@ -5,6 +5,12 @@ authors.workspace = true
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+description.workspace = true
+readme.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dev-dependencies]
 uri-template = { path = "../uri-template", features = ["serde", "macros"] }

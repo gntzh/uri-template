@@ -6,5 +6,16 @@ resolver = "3"
 version = "0.1.0"
 edition = "2024"
 authors = ["Grant Zhang"]
-license = "MIT"
-keywords = ["#rfc6570"]
+license = "MIT OR Apache-2.0"
+description = "RFC6570 URI Template library for Rust, with parsing, expansion, compile-time checked macros, and no_std support."
+readme = "README.md"
+homepage = "https://github.com/gntzh/uri-template"
+repository = "https://github.com/gntzh/uri-template"
+keywords = ["#rfc6570", "url", "uri", "template", "no_std"]
+categories = [
+    "parser-implementations",
+    "template-engine",
+    "web-programming",
+    "network-programming",
+    "no-std",
+]
