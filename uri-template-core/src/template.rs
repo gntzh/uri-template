@@ -37,7 +37,7 @@ impl UriTemplate {
 }
 
 impl UriTemplate {
-    pub fn parse(input: impl Into<Cow<'static, str>>) -> Result<Self, Error> {
+    pub fn new(input: impl Into<Cow<'static, str>>) -> Result<Self, Error> {
         let raw = input.into();
         let mut pieces = Cow::<[Piece]>::Owned(Vec::new());
 
@@ -347,7 +347,7 @@ impl UriTemplate {
         &self.raw[range.clone()]
     }
 
-    pub fn expand<'a>(&self, values: &impl Values<'a>) -> Result<String, Error> {
+    pub fn expand<'v, 's: 'v>(&self, values: impl Values<'v, 's>) -> Result<String, Error> {
         let mut out = String::new();
         for piece in self.pieces.iter() {
             match piece {
@@ -380,7 +380,7 @@ impl UriTemplate {
                     }
                     for var in variables.iter() {
                         let var_name = self.raw_slice(var.range());
-                        if let Some(value) = values.get(var_name)
+                        if let Some(value) = values.var(var_name)
                             && value.should_expand()
                         {
                             if first_in_variables {
@@ -392,7 +392,7 @@ impl UriTemplate {
                             } else {
                                 out.push(operator_mode.separator);
                             }
-                            match value {
+                            match value.as_ref() {
                                 crate::Value::Scalar(s) => {
                                     if operator_mode.should_named {
                                         out.push_str(var_name);

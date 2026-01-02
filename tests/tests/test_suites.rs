@@ -57,7 +57,7 @@ fn check_test_suite(file_name: &str) {
                 "Testing group: {group_name}, case({}): template={template:?} expected={expected:#?}",
                 idx + 1,
             );
-            let template = UriTemplate::parse(template);
+            let template = UriTemplate::new(template);
             match expected {
                 Expected::Bool(false) => match template {
                     Err(e) => {
@@ -121,7 +121,7 @@ fn load_test_suite(file_name: &str) -> BTreeMap<String, TestGroup<'static>> {
                         .variables
                         .into_iter()
                         .map(|(k, v)| {
-                            let v_owned = v.map(|val| val.into_owned());
+                            let v_owned = v.map(|val| val.into_static());
                             (k, v_owned)
                         })
                         .collect(),
@@ -133,9 +133,9 @@ fn load_test_suite(file_name: &str) -> BTreeMap<String, TestGroup<'static>> {
 }
 
 #[derive(Debug, Deserialize)]
-struct TestGroup<'a> {
+struct TestGroup<'v> {
     #[serde(borrow)]
-    pub variables: BTreeMap<String, Option<Value<'a>>>,
+    pub variables: BTreeMap<String, Option<Value<'v, 'v>>>,
     pub testcases: Vec<(String, Expected)>,
 }
 

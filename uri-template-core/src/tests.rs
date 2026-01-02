@@ -34,7 +34,7 @@ pub fn debug() {
 }
 
 fn print_ok(s: &'static str) {
-    let template = UriTemplate::parse(s);
+    let template = UriTemplate::new(s);
     assert!(
         template.is_ok(),
         "expected Ok but got error {}",

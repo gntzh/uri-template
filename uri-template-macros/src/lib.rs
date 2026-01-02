@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 use std::ops::Range;
 
 use proc_macro2::TokenStream;
@@ -12,7 +13,7 @@ use uri_template_core::{
 #[proc_macro]
 pub fn uri_template(tokens: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let lit = syn::parse_macro_input!(tokens as syn::LitStr);
-    let template = match UriTemplate::parse(lit.value()) {
+    let template = match UriTemplate::new(lit.value()) {
         Ok(t) => t,
         Err(err) => {
             return syn::Error::new(lit.span(), err.to_string())

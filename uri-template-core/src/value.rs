@@ -1,17 +1,65 @@
-use alloc::{borrow::Cow, collections::BTreeMap, string::String};
+use alloc::borrow::Cow;
 use core::hash::Hash;
 
-pub trait Values<'a> {
-    fn get(&self, key: &str) -> Option<&Value<'a>>;
-    fn insert(&mut self, key: impl Into<Cow<'a, str>>, value: impl Into<Value<'a>>);
+mod scalar;
+mod values;
+pub use scalar::Scalar;
+pub use values::BTreeValues;
+#[cfg(feature = "std")]
+pub use values::HashValues;
+
+pub trait Values<'v, 's> {
+    fn var(&self, name: &str) -> Option<Cow<'_, Value<'v, 's>>>;
+}
+
+pub trait ToValue<'v, 's> {
+    fn to_value(&self) -> Value<'v, 's>;
+}
+impl<'v, 's: 'v, T> ToValue<'v, 's> for T
+where
+    T: Into<Value<'v, 's>> + Clone,
+{
+    #[inline]
+    fn to_value(&self) -> Value<'v, 's> {
+        self.clone().into()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Value<'a> {
-    Scalar(Cow<'a, str>),
-    List(Cow<'a, [Cow<'a, str>]>),
+pub enum Value<'v, 's: 'v> {
+    Scalar(Scalar<'v>),
+    List(Cow<'v, [Scalar<'s>]>),
     /// An ordered associative array of key-value pairs
-    Keys(Cow<'a, [(Cow<'a, str>, Cow<'a, str>)]>),
+    Keys(Cow<'v, [(Scalar<'s>, Scalar<'s>)]>),
+}
+
+impl Value<'_, '_> {
+    pub fn into_static(self) -> Value<'static, 'static> {
+        match self {
+            Self::Scalar(s) => Value::Scalar(s.into_static()),
+            Self::List(list) => Value::List(Cow::Owned(
+                list.into_owned()
+                    .into_iter()
+                    .map(|s| s.into_static())
+                    .collect(),
+            )),
+            Self::Keys(items) => Value::Keys(Cow::Owned(
+                items
+                    .into_owned()
+                    .into_iter()
+                    .map(|(k, v)| (k.into_static(), v.into_static()))
+                    .collect(),
+            )),
+        }
+    }
+
+    pub(crate) fn should_expand(&self) -> bool {
+        match self {
+            Self::Scalar(_) => true,
+            Self::List(s) => !s.is_empty(),
+            Self::Keys(items) => !items.is_empty(),
+        }
+    }
 }
 
 #[cfg(feature = "serde")]
@@ -22,27 +70,22 @@ mod serde_impl {
     use alloc::borrow::Cow;
     use core::marker::PhantomData;
 
-    use super::Value;
+    use super::{Scalar, Value};
     use serde::{Deserialize, de::Visitor};
 
-    pub fn deserialize_owned_value<'de, D>(deserializer: D) -> Result<Value<'static>, D::Error>
+    pub fn deserialize_owned_value<'de, D>(
+        deserializer: D,
+    ) -> Result<Value<'static, 'static>, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
         deserializer
             .deserialize_any(ValueVisitor(PhantomData))
-            .map(move |v| v.into_owned())
-    }
-
-    pub struct ScalarValue<'a>(pub Cow<'a, str>);
-    impl<'a> From<ScalarValue<'a>> for Value<'a> {
-        fn from(val: ScalarValue<'a>) -> Self {
-            Value::Scalar(val.0)
-        }
+            .map(move |v| v.into_static())
     }
 
     pub struct ScalarValueVisitor<'a>(PhantomData<&'a ()>);
-    impl<'de: 'a, 'a> Deserialize<'de> for ScalarValue<'a> {
+    impl<'de: 'a, 'a> Deserialize<'de> for Scalar<'a> {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
             D: serde::Deserializer<'de>,
@@ -51,7 +94,7 @@ mod serde_impl {
         }
     }
     impl<'de: 'a, 'a> Visitor<'de> for ScalarValueVisitor<'a> {
-        type Value = ScalarValue<'a>;
+        type Value = Scalar<'a>;
 
         fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
             formatter
@@ -62,68 +105,68 @@ mod serde_impl {
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_owned().into()))
+            Ok(Scalar(v.to_owned().into()))
         }
 
         fn visit_borrowed_str<E>(self, v: &'de str) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(Cow::Borrowed(v)))
+            Ok(Scalar(Cow::Borrowed(v)))
         }
 
         fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.into()))
+            Ok(Scalar(v.into()))
         }
 
         fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(Cow::Owned(v.to_string())))
+            Ok(Scalar(Cow::Owned(v.to_string())))
         }
 
         fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_string().into()))
+            Ok(Scalar(v.to_string().into()))
         }
 
         fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_string().into()))
+            Ok(Scalar(v.to_string().into()))
         }
 
         fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_string().into()))
+            Ok(Scalar(v.to_string().into()))
         }
 
         fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_string().into()))
+            Ok(Scalar(v.to_string().into()))
         }
 
         fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            Ok(ScalarValue(v.to_string().into()))
+            Ok(Scalar(v.to_string().into()))
         }
     }
 
-    pub struct ValueVisitor<'a>(PhantomData<&'a ()>);
-    impl<'de: 'a, 'a> Deserialize<'de> for Value<'a> {
+    pub struct ValueVisitor<'v, 's: 'v>(PhantomData<(&'v (), &'s ())>);
+    impl<'de: 'v + 's, 'v, 's: 'v> Deserialize<'de> for Value<'v, 's> {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
             D: serde::Deserializer<'de>,
@@ -132,8 +175,8 @@ mod serde_impl {
         }
     }
 
-    impl<'de: 'a, 'a> Visitor<'de> for ValueVisitor<'a> {
-        type Value = Value<'a>;
+    impl<'de: 'v + 's, 'v, 's: 'v> Visitor<'de> for ValueVisitor<'v, 's> {
+        type Value = Value<'v, 'v>;
         fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
             formatter
                 .write_str("a string/number/boolean, list of value, or list of key-value pairs")
@@ -145,8 +188,8 @@ mod serde_impl {
         {
             let mut values = Vec::new();
 
-            while let Some(value) = seq.next_element::<ScalarValue<'a>>()? {
-                values.push(value.0);
+            while let Some(value) = seq.next_element::<Scalar<'v>>()? {
+                values.push(value);
             }
             Ok(Value::List(Cow::Owned(values)))
         }
@@ -156,8 +199,8 @@ mod serde_impl {
             A: serde::de::MapAccess<'de>,
         {
             let mut items = Vec::new();
-            while let Some((key, value)) = map.next_entry::<Cow<'a, str>, ScalarValue<'a>>()? {
-                items.push((key, value.0));
+            while let Some((key, value)) = map.next_entry::<Scalar<'v>, Scalar<'v>>()? {
+                items.push((key, value));
             }
             Ok(Value::Keys(Cow::Owned(items)))
         }
@@ -167,7 +210,9 @@ mod serde_impl {
         where
             E: serde::de::Error,
         {
-            ScalarValueVisitor(PhantomData).visit_str(v).map(Into::into)
+            ScalarValueVisitor(PhantomData)
+                .visit_str(v)
+                .map(Value::Scalar)
         }
         fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
         where
@@ -175,7 +220,7 @@ mod serde_impl {
         {
             ScalarValueVisitor(PhantomData)
                 .visit_string(v)
-                .map(Into::into)
+                .map(Value::Scalar)
         }
         fn visit_borrowed_str<E>(self, v: &'de str) -> Result<Self::Value, E>
         where
@@ -183,7 +228,7 @@ mod serde_impl {
         {
             ScalarValueVisitor(PhantomData)
                 .visit_borrowed_str(v)
-                .map(Into::into)
+                .map(Value::Scalar)
         }
         fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
         where
@@ -191,13 +236,15 @@ mod serde_impl {
         {
             ScalarValueVisitor(PhantomData)
                 .visit_bool(v)
-                .map(Into::into)
+                .map(Value::Scalar)
         }
         fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            ScalarValueVisitor(PhantomData).visit_i64(v).map(Into::into)
+            ScalarValueVisitor(PhantomData)
+                .visit_i64(v)
+                .map(Value::Scalar)
         }
         fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E>
         where
@@ -205,13 +252,15 @@ mod serde_impl {
         {
             ScalarValueVisitor(PhantomData)
                 .visit_i128(v)
-                .map(Into::into)
+                .map(Value::Scalar)
         }
         fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            ScalarValueVisitor(PhantomData).visit_u64(v).map(Into::into)
+            ScalarValueVisitor(PhantomData)
+                .visit_u64(v)
+                .map(Value::Scalar)
         }
         fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E>
         where
@@ -219,82 +268,15 @@ mod serde_impl {
         {
             ScalarValueVisitor(PhantomData)
                 .visit_u128(v)
-                .map(Into::into)
+                .map(Value::Scalar)
         }
         fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
         where
             E: serde::de::Error,
         {
-            ScalarValueVisitor(PhantomData).visit_f64(v).map(Into::into)
-        }
-    }
-}
-
-// impl<'a> Values<'a> for BTreeMap<String, Value<'a>> {
-//     fn get(&'a self, key: &str) -> Option<&'a Value<'a>> {
-//         self.get(key)
-//     }
-
-//     fn insert(&'a mut self, key: impl Into<Cow<'a, str>>, value: impl Into<Value<'a>>) {
-//         self.insert(key.into().into_owned(), value.into());
-//     }
-// }
-
-impl<'a> Values<'a> for BTreeMap<String, Option<Value<'a>>> {
-    fn get(&self, key: &str) -> Option<&Value<'a>> {
-        self.get(key).and_then(Option::as_ref)
-    }
-
-    fn insert(&mut self, key: impl Into<Cow<'a, str>>, value: impl Into<Value<'a>>) {
-        self.insert(key.into().into_owned(), Some(value.into()));
-    }
-}
-
-// impl<'a> Values<'a> for BTreeMap<Cow<'a, str>, Value<'a>> {
-//     fn get(&'a self, key: &str) -> Option<&'a Value<'a>> {
-//         self.get(key)
-//     }
-
-//     fn insert(&'a mut self, key: impl Into<Cow<'a, str>>, value: impl Into<Value<'a>>) {
-//         self.insert(key.into(), value.into());
-//     }
-// }
-
-// impl<'a> Values<'a> for BTreeMap<Cow<'a, str>, Option<Value<'a>>> {
-//     fn get(&'a self, key: &str) -> Option<&'a Value<'a>> {
-//         self.get(key).and_then(|v| v.as_ref())
-//     }
-
-//     fn insert(&'a mut self, key: impl Into<Cow<'a, str>>, value: impl Into<Value<'a>>) {
-//         self.insert(key.into(), Some(value.into()));
-//     }
-// }
-
-impl Value<'_> {
-    pub fn into_owned(self) -> Value<'static> {
-        match self {
-            Self::Scalar(s) => Value::Scalar(Cow::Owned(s.into_owned())),
-            Self::List(list) => Value::List(Cow::Owned(
-                list.into_owned()
-                    .into_iter()
-                    .map(|s| Cow::Owned(s.into_owned()))
-                    .collect(),
-            )),
-            Self::Keys(items) => Value::Keys(Cow::Owned(
-                items
-                    .into_owned()
-                    .into_iter()
-                    .map(|(k, v)| (Cow::Owned(k.into_owned()), Cow::Owned(v.into_owned())))
-                    .collect(),
-            )),
-        }
-    }
-
-    pub(crate) fn should_expand(&self) -> bool {
-        match self {
-            Self::Scalar(_) => true,
-            Self::List(s) => !s.is_empty(),
-            Self::Keys(items) => !items.is_empty(),
+            ScalarValueVisitor(PhantomData)
+                .visit_f64(v)
+                .map(Value::Scalar)
         }
     }
 }
