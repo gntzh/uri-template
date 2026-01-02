@@ -12,7 +12,7 @@ description = "RFC6570 URI Template library for Rust, with parsing, expansion, c
 readme = "README.md"
 homepage = "https://github.com/gntzh/uri-template"
 repository = "https://github.com/gntzh/uri-template"
-keywords = ["#rfc6570", "url", "uri", "template", "no_std"]
+keywords = ["rfc6570", "url", "uri", "template", "no_std"]
 categories = [
     "parser-implementations",
     "template-engine",
