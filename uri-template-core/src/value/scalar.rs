@@ -9,6 +9,7 @@ impl<'a> Scalar<'a> {
         Scalar(Cow::Owned(self.0.into_owned()))
     }
 }
+
 impl<'a> Deref for Scalar<'a> {
     type Target = str;
 
@@ -21,6 +22,11 @@ impl<'a> From<&'a str> for Scalar<'a> {
         Self(Cow::Borrowed(value))
     }
 }
+// impl<'a> From<&'a &str> for Scalar<'a> {
+//     fn from(value: &'a &str) -> Self {
+//         Self(Cow::Borrowed(value))
+//     }
+// }
 impl<'a> From<String> for Scalar<'a> {
     fn from(value: String) -> Self {
         Self(Cow::Owned(value))
@@ -32,6 +38,11 @@ macro_rules! impl_from_display_for_scalar {
         $(
             impl<'a> From<$ty> for Scalar<'a> {
                 fn from(value: $ty) -> Self {
+                    Scalar(Cow::Owned(value.to_string()))
+                }
+            }
+            impl<'a> From<&'a $ty> for Scalar<'a> {
+                fn from(value: &'a $ty) -> Self {
                     Scalar(Cow::Owned(value.to_string()))
                 }
             }
@@ -85,15 +96,41 @@ where
     }
 }
 
+// impl<'v, 's: 'v, K, V, const N: usize> From<&'v [(K, V); N]> for Value<'v, 's>
+// where
+//     &'v K: Into<Scalar<'s>>,
+//     &'v V: Into<Scalar<'s>>,
+// {
+//     fn from(value: &'v [(K, V); N]) -> Self {
+//         let value = value
+//             .iter()
+//             .map(|(k, v)| (Into::into(k), Into::into(v)))
+//             .collect();
+//         Self::Keys(Cow::Owned(value))
+//     }
+// }
 impl<'v, 's: 'v, K, V> From<&'v [(K, V)]> for Value<'v, 's>
 where
-    &'v K: Into<Scalar<'s>>,
-    &'v V: Into<Scalar<'s>>,
+    K: Copy + Into<Scalar<'s>>,
+    V: Copy + Into<Scalar<'s>>,
 {
     fn from(value: &'v [(K, V)]) -> Self {
         let value = value
             .iter()
-            .map(|(k, v)| (Into::into(k), Into::into(v)))
+            .map(|(k, v)| (Into::into(*k), Into::into(*v)))
+            .collect();
+        Self::Keys(Cow::Owned(value))
+    }
+}
+impl<'v, 's: 'v, K, V, const N: usize> From<&'v [(K, V); N]> for Value<'v, 's>
+where
+    K: Copy + Into<Scalar<'s>>,
+    V: Copy + Into<Scalar<'s>>,
+{
+    fn from(value: &'v [(K, V); N]) -> Self {
+        let value = value
+            .iter()
+            .map(|(k, v)| (Into::into(*k), Into::into(*v)))
             .collect();
         Self::Keys(Cow::Owned(value))
     }

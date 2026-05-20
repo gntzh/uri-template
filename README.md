@@ -1,5 +1,9 @@
 # uri-template
 
+[<img alt="GitHub" src="https://img.shields.io/badge/gntzh%2Furi--template-555555?style=flat-square&logo=github" height="20">](https://github.com/gntzh/uri-template)
+[<img alt="crates.io" src="https://img.shields.io/crates/v/uri-template?style=flat-square&logo=rust" height="20">](https://crates.io/crates/uri-template)
+[<img alt="docs.rs" src="https://img.shields.io/docsrs/uri-template?style=flat-square&label=docrs.rs&logo=docs.rs" height="20">](https://docs.rs/uri-template)
+
 A Rust Implementation of [RFC6570](https://www.rfc-editor.org/rfc/rfc6570) URI Template with parsing, expansion, compile-time checked macros, and `no_std` support.
 
 ```toml

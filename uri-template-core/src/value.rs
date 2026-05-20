@@ -25,6 +25,25 @@ where
     }
 }
 
+#[test]
+fn test() {
+    use static_assertions::assert_impl_one;
+    assert_impl_one!(String: Into<Value<'static, 'static>>);
+    assert_impl_one!(&str: Into<Value<'static, 'static>>);
+    assert_impl_one!(i32: Into<Value<'static, 'static>>);
+    assert_impl_one!([u32; 3]: Into<Value<'static, 'static>>);
+    assert_impl_one!(&[u32]: Into<Value<'static, 'static>>);
+}
+
+/// ```rust
+/// # use uri_template_core::Value;
+/// use static_assertions::assert_impl_one;
+/// assert_impl_one!(String: Into<Value<'static, 'static>>);
+/// assert_impl_one!(&str: Into<Value<'static, 'static>>);
+/// assert_impl_one!(i32: Into<Value<'static, 'static>>);
+/// assert_impl_one!([u32; 3]: Into<Value<'static, 'static>>);
+/// assert_impl_one!(&[u32]: Into<Value<'static, 'static>>);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Value<'v, 's: 'v> {
     Scalar(Scalar<'v>),
